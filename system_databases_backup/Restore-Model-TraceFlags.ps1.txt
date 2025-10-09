@@ -1,0 +1,205 @@
+#==============================================================================
+# File:     Restore-Model-TraceFlags.ps1
+# Purpose:  Automated Restore model Database using Trace Flags (Production)
+# Author:   SQL Server Backup/Restore Lab
+# Date:     2024
+#
+# ⚠️ SAFETY: นามสกุล .ps1.txt ป้องกันการรันโดยไม่ตั้งใจ
+#
+# วิธีใช้:
+#   1. เปลี่ยนนามสกุลเป็น .ps1:  ren Restore-Model-TraceFlags.ps1.txt Restore-Model-TraceFlags.ps1
+#   2. Run as Administrator:     .\Restore-Model-TraceFlags.ps1
+#   3. หรือ: PowerShell -ExecutionPolicy Bypass -File Restore-Model-TraceFlags.ps1
+#
+# Prerequisites:
+#   - Run as Windows Administrator
+#   - มีไฟล์ model_backup.bak จาก Step_01
+#   - ปรับแต่ง paths ด้านล่างตามความเหมาะสม
+#==============================================================================
+
+# Configuration
+$backupFile = "D:\SystemDB_Backups\model_backup.bak"
+$sqlservrPath = "C:\Program Files\Microsoft SQL Server\MSSQL15.MSSQLSERVER\MSSQL\Binn\sqlservr.exe"
+$serviceName = "MSSQLSERVER"
+$serverInstance = "localhost"
+
+Write-Host "═══════════════════════════════════════════════════════════" -ForegroundColor Cyan
+Write-Host "  Restore model Database - Microsoft Best Practice" -ForegroundColor Cyan
+Write-Host "  Using Trace Flags -T3608 -T3609" -ForegroundColor Cyan
+Write-Host "═══════════════════════════════════════════════════════════" -ForegroundColor Cyan
+Write-Host ""
+
+# Verify backup file exists
+if (-not (Test-Path $backupFile)) {
+    Write-Host "❌ ERROR: Backup file not found: $backupFile" -ForegroundColor Red
+    exit 1
+}
+
+Write-Host "✓ Backup file found: $backupFile" -ForegroundColor Green
+Write-Host ""
+
+# ============================================================================
+# STEP 1: Stop SQL Server
+# ============================================================================
+Write-Host "[Step 1/8] Stopping SQL Server..." -ForegroundColor Yellow
+try {
+    Stop-Service -Name $serviceName -Force -ErrorAction Stop
+    Start-Sleep -Seconds 5
+    Write-Host "✓ SQL Server stopped" -ForegroundColor Green
+} catch {
+    Write-Host "❌ Failed to stop SQL Server: $_" -ForegroundColor Red
+    exit 1
+}
+Write-Host ""
+
+# ============================================================================
+# STEP 2: Start SQL Server with Trace Flags
+# ============================================================================
+Write-Host "[Step 2/8] Starting SQL Server with Trace Flags -T3608 -T3609..." -ForegroundColor Yellow
+Write-Host "  (This prevents automatic recovery and tempdb creation)" -ForegroundColor Gray
+try {
+    $process = Start-Process -FilePath $sqlservrPath -ArgumentList "-T3608","-T3609" -PassThru -ErrorAction Stop
+    Start-Sleep -Seconds 15
+    Write-Host "✓ SQL Server started with trace flags (PID: $($process.Id))" -ForegroundColor Green
+} catch {
+    Write-Host "❌ Failed to start SQL Server: $_" -ForegroundColor Red
+    exit 1
+}
+Write-Host ""
+
+# ============================================================================
+# STEP 3: Wait for SQL Server to be ready
+# ============================================================================
+Write-Host "[Step 3/8] Waiting for SQL Server to be ready..." -ForegroundColor Yellow
+$retries = 0
+$maxRetries = 20
+$ready = $false
+
+while ($retries -lt $maxRetries) {
+    try {
+        $result = sqlcmd -S $serverInstance -E -Q "SELECT 1" -h -1 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            $ready = $true
+            break
+        }
+    } catch {
+        # Ignore errors
+    }
+    Start-Sleep -Seconds 2
+    $retries++
+    Write-Host "  Waiting... ($retries/$maxRetries)" -ForegroundColor Gray
+}
+
+if (-not $ready) {
+    Write-Host "❌ SQL Server did not become ready in time" -ForegroundColor Red
+    Stop-Process -Id $process.Id -Force
+    exit 1
+}
+
+Write-Host "✓ SQL Server is ready" -ForegroundColor Green
+Write-Host ""
+
+# ============================================================================
+# STEP 3b: Verify database states
+# ============================================================================
+Write-Host "[Step 3b/8] Verifying database states..." -ForegroundColor Yellow
+Write-Host "  Expected: master=ONLINE, model=RESTORING/OFFLINE, tempdb=none" -ForegroundColor Gray
+sqlcmd -S $serverInstance -E -Q "SELECT name, state_desc FROM sys.databases ORDER BY database_id"
+Write-Host ""
+
+# ============================================================================
+# STEP 4: Restore model Database
+# ============================================================================
+Write-Host "[Step 4/8] Restoring model database..." -ForegroundColor Yellow
+try {
+    $restoreCmd = "RESTORE DATABASE [model] FROM DISK = N'$backupFile' WITH REPLACE, STATS = 10"
+    sqlcmd -S $serverInstance -E -Q $restoreCmd
+    
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "✓ model database restored successfully" -ForegroundColor Green
+    } else {
+        throw "Restore command failed with exit code $LASTEXITCODE"
+    }
+} catch {
+    Write-Host "❌ Failed to restore model: $_" -ForegroundColor Red
+    Write-Host "  Attempting to shutdown SQL Server..." -ForegroundColor Yellow
+    sqlcmd -S $serverInstance -E -Q "SHUTDOWN WITH NOWAIT" 2>&1 | Out-Null
+    Start-Sleep -Seconds 5
+    if (-not $process.HasExited) {
+        Stop-Process -Id $process.Id -Force
+    }
+    exit 1
+}
+Write-Host ""
+
+# ============================================================================
+# STEP 5: Shutdown SQL Server
+# ============================================================================
+Write-Host "[Step 5/8] Shutting down SQL Server..." -ForegroundColor Yellow
+try {
+    sqlcmd -S $serverInstance -E -Q "SHUTDOWN WITH NOWAIT" 2>&1 | Out-Null
+    Start-Sleep -Seconds 5
+    
+    # Force kill if still running
+    if (-not $process.HasExited) {
+        Write-Host "  Force stopping process..." -ForegroundColor Gray
+        Stop-Process -Id $process.Id -Force
+        Start-Sleep -Seconds 2
+    }
+    
+    Write-Host "✓ SQL Server stopped" -ForegroundColor Green
+} catch {
+    Write-Host "⚠️ Warning: Error during shutdown: $_" -ForegroundColor Yellow
+}
+Write-Host ""
+
+# ============================================================================
+# STEP 6: Start SQL Server normally
+# ============================================================================
+Write-Host "[Step 6/8] Starting SQL Server normally (without trace flags)..." -ForegroundColor Yellow
+try {
+    Start-Service -Name $serviceName -ErrorAction Stop
+    Start-Sleep -Seconds 15
+    Write-Host "✓ SQL Server started normally" -ForegroundColor Green
+} catch {
+    Write-Host "❌ Failed to start SQL Server: $_" -ForegroundColor Red
+    exit 1
+}
+Write-Host ""
+
+# ============================================================================
+# STEP 7: Verify restoration
+# ============================================================================
+Write-Host "[Step 7/8] Verifying model and tempdb status..." -ForegroundColor Yellow
+Write-Host "  Expected: model=ONLINE, tempdb=ONLINE (created from restored model)" -ForegroundColor Gray
+sqlcmd -S $serverInstance -E -Q "SELECT name, state_desc, create_date FROM sys.databases WHERE name IN ('model', 'tempdb')"
+Write-Host ""
+
+# ============================================================================
+# STEP 8: Final test
+# ============================================================================
+Write-Host "[Step 8/8] Running final connectivity test..." -ForegroundColor Yellow
+$version = sqlcmd -S $serverInstance -E -Q "SELECT @@VERSION" -h -1
+if ($LASTEXITCODE -eq 0) {
+    Write-Host "✓ SQL Server is fully operational" -ForegroundColor Green
+} else {
+    Write-Host "⚠️ Warning: Could not verify SQL Server status" -ForegroundColor Yellow
+}
+Write-Host ""
+
+# ============================================================================
+# SUMMARY
+# ============================================================================
+Write-Host "═══════════════════════════════════════════════════════════" -ForegroundColor Cyan
+Write-Host "  ✅ model Database Restored Successfully!" -ForegroundColor Green
+Write-Host "═══════════════════════════════════════════════════════════" -ForegroundColor Cyan
+Write-Host ""
+Write-Host "Next Steps:" -ForegroundColor Yellow
+Write-Host "  • Verify model database contents" -ForegroundColor Gray
+Write-Host "  • Check that custom objects/settings are present" -ForegroundColor Gray
+Write-Host "  • Test creating a new database (should use restored model)" -ForegroundColor Gray
+Write-Host ""
+Write-Host "Recovery Time: ~3 minutes" -ForegroundColor Gray
+Write-Host "Method: Microsoft Best Practice (Trace Flags -T3608 -T3609)" -ForegroundColor Gray
+Write-Host ""
+

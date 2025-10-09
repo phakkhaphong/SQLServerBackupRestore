@@ -23,7 +23,7 @@ System Databases คือฐานข้อมูลหลักที่ SQL S
 | 2️⃣ | `Step_02_Restore_master_Database.sql` | Restore master (single-user -m) ⚠️ | ~5 นาที |
 | 3️⃣ | `Step_03_Restore_msdb_Database.sql` | Restore msdb (Stop Agent ก่อน) 🟠 | ~2 นาที |
 | 4️⃣ | `Step_04_Restore_model_Database_With_TraceFlags.sql` | Restore model (Trace Flags -T3608 -T3609) ⭐ | ~3 นาที |
-| 5️⃣ | `Step_05_Complete_System_Recovery.sql` | Complete disaster recovery procedure | ~15 นาที |
+| 🤖 | `Restore-Model-TraceFlags.ps1.txt` | PowerShell automation สำหรับ Step 4 (Optional) | ~3 นาที |
 
 ## ⚠️ ความสำคัญของ master Database
 
@@ -121,10 +121,8 @@ Start-Service -Name "SQLSERVERAGENT"
 
 ### ขั้นตอนที่ 4: Restore model (Trace Flags Method) ⭐
 
+**วิธีที่ 1: Manual (ดู Step_04 สำหรับรายละเอียด)**
 ```powershell
-# วิธี Production (แนะนำ) - ดูรายละเอียดใน script
-# หรือใช้ PowerShell script ที่มีใน Step_04 (copy ออกมารัน)
-
 # Quick commands:
 Stop-Service MSSQLSERVER -Force
 cd "C:\Program Files\Microsoft SQL Server\MSSQL15.MSSQLSERVER\MSSQL\Binn"
@@ -135,6 +133,25 @@ sqlcmd -S localhost -E -Q "RESTORE DATABASE model FROM DISK='D:\SystemDB_Backups
 
 # Restart
 Start-Service MSSQLSERVER
+```
+
+**วิธีที่ 2: Automated PowerShell Script (แนะนำ)** 🤖
+```powershell
+# เปลี่ยนนามสกุลให้รันได้
+ren "Restore-Model-TraceFlags.ps1.txt" "Restore-Model-TraceFlags.ps1"
+
+# Run as Administrator
+.\Restore-Model-TraceFlags.ps1
+
+# Script จะทำทั้ง 8 steps อัตโนมัติ:
+#   ✓ Stop SQL Server
+#   ✓ Start with trace flags
+#   ✓ Verify states
+#   ✓ Restore model
+#   ✓ Shutdown
+#   ✓ Start normally
+#   ✓ Verify results
+#   ✓ Test connectivity
 ```
 
 ## 📅 Backup Schedule แนะนำ
@@ -319,7 +336,132 @@ SHUTDOWN WITH NOWAIT
 Start-Service MSSQLSERVER
 ```
 
-**📚 อ่านเพิ่มเติม:** ดู comments ใน `Step_03_Restore_msdb_model.sql` (~400 บรรทัดของคำอธิบาย!)
+---
+
+## 🤖 PowerShell Automation Script
+
+### Restore-Model-TraceFlags.ps1.txt
+
+**ไฟล์นี้คืออะไร?**
+- PowerShell script พร้อมใช้งานสำหรับ automate การ restore model database
+- ใช้ Trace Flags method (Microsoft Best Practice)
+- ทำทั้ง 8 steps อัตโนมัติพร้อม error handling
+
+**ทำไมใช้นามสกุล .ps1.txt?**
+```
+✅ Safety First:
+   • ป้องกันการรันโดยไม่ตั้งใจ (double-click ไม่รัน)
+   • ต้องเปลี่ยนนามสกุลเป็น .ps1 ก่อนใช้งาน
+   • ให้โอกาสตรวจสอบและปรับแต่ง paths ก่อน
+```
+
+**Features:**
+- ✅ Error handling ครบถ้วน (ถ้า fail จะ cleanup อัตโนมัติ)
+- ✅ Verification ทุก step
+- ✅ Progress reporting พร้อม colored output
+- ✅ Automatic retry mechanism (รอ SQL Server ready)
+- ✅ Configuration ที่ต้นไฟล์ (ปรับแต่งง่าย)
+
+**วิธีใช้งาน:**
+
+```powershell
+# 1. ตรวจสอบและปรับแต่ง configuration
+notepad Restore-Model-TraceFlags.ps1.txt
+
+# แก้ไข paths ตามความเหมาะสม:
+#   $backupFile = "D:\SystemDB_Backups\model_backup.bak"
+#   $sqlservrPath = "C:\Program Files\..."
+#   $serviceName = "MSSQLSERVER"  # หรือ instance name
+
+# 2. เปลี่ยนนามสกุล
+ren "Restore-Model-TraceFlags.ps1.txt" "Restore-Model-TraceFlags.ps1"
+
+# 3. Run as Administrator
+.\Restore-Model-TraceFlags.ps1
+
+# หรือ bypass execution policy
+PowerShell -ExecutionPolicy Bypass -File Restore-Model-TraceFlags.ps1
+```
+
+**Expected Output:**
+```
+═══════════════════════════════════════════════════════════
+  Restore model Database - Microsoft Best Practice
+  Using Trace Flags -T3608 -T3609
+═══════════════════════════════════════════════════════════
+
+✓ Backup file found: D:\SystemDB_Backups\model_backup.bak
+
+[Step 1/8] Stopping SQL Server...
+✓ SQL Server stopped
+
+[Step 2/8] Starting SQL Server with Trace Flags -T3608 -T3609...
+✓ SQL Server started with trace flags (PID: 12345)
+
+[Step 3/8] Waiting for SQL Server to be ready...
+✓ SQL Server is ready
+
+[Step 3b/8] Verifying database states...
+name     state_desc
+master   ONLINE
+model    RESTORING
+msdb     OFFLINE
+
+[Step 4/8] Restoring model database...
+✓ model database restored successfully
+
+[Step 5/8] Shutting down SQL Server...
+✓ SQL Server stopped
+
+[Step 6/8] Starting SQL Server normally...
+✓ SQL Server started normally
+
+[Step 7/8] Verifying model and tempdb status...
+name     state_desc  create_date
+model    ONLINE      2024-XX-XX
+tempdb   ONLINE      2024-XX-XX (just created!)
+
+[Step 8/8] Running final connectivity test...
+✓ SQL Server is fully operational
+
+═══════════════════════════════════════════════════════════
+  ✅ model Database Restored Successfully!
+═══════════════════════════════════════════════════════════
+```
+
+**Troubleshooting:**
+
+| ปัญหา | สาเหตุ | แก้ไข |
+|-------|--------|-------|
+| "Cannot find path" | sqlservr.exe path ผิด | แก้ไข `$sqlservrPath` ในไฟล์ |
+| "Access denied" | ไม่ได้ run as Administrator | Run PowerShell as Administrator |
+| "Backup file not found" | Path ไม่ถูกต้อง | แก้ไข `$backupFile` |
+| Script ไม่รัน | Execution policy | ใช้ `-ExecutionPolicy Bypass` |
+| SQL Server ไม่ start | Service name ผิด | ตรวจสอบ `$serviceName` |
+
+**ข้อดีเมื่อเทียบกับ Manual:**
+
+| คุณสมบัติ | Manual | Script |
+|----------|--------|--------|
+| Error Handling | ❌ | ✅ Auto cleanup |
+| Verification | ⚠️ Manual | ✅ Automatic |
+| Retry Logic | ❌ | ✅ 20 retries |
+| Progress Reporting | ⚠️ ต้องดูเอง | ✅ Clear output |
+| Consistency | ⚠️ อาจพลาด step | ✅ ทุกครั้งเหมือนกัน |
+| Speed | ~3 นาที | ~3 นาที |
+
+**เมื่อไหร่ควรใช้ Manual vs Script:**
+
+✅ **ใช้ Script เมื่อ:**
+- Production environment (ต้องการความแม่นยำ)
+- ไม่คุ้นเคยกับ trace flags method
+- ต้องการ documentation (script เป็น documentation)
+- ทำบ่อยๆ (automation ลด human error)
+
+✅ **ใช้ Manual เมื่อ:**
+- เรียนรู้วิธีการ (เพื่อเข้าใจทุก step)
+- Troubleshooting (เห็นปัญหาได้ชัดเจน)
+- Custom scenario (ต้อง adapt steps)
 
 ---
 

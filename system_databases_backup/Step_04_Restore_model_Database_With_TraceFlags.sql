@@ -102,68 +102,24 @@ sqlcmd -S "localhost" -E -Q "SELECT @@VERSION"
 ═══════════════════════════════════════════════════════════════════════
 */
 
--- ⚠️ ไม่สามารถรันใน SSMS ได้!
--- ต้องทำตามขั้นตอนด้านบนผ่าน Command Line
-
-RESTORE DATABASE [model]
-FROM DISK = N'D:\SystemDB_Backups\model_backup.bak'
-WITH 
-    REPLACE,
-    STATS = 10;
-GO
-
-/*
 ═══════════════════════════════════════════════════════════════════════
-  AUTOMATED POWERSHELL SCRIPT (Optional)
+  AUTOMATED POWERSHELL SCRIPT
 ═══════════════════════════════════════════════════════════════════════
 
-Save as: Restore-Model-TraceFlags.ps1
-Run as Administrator
-
-────────────────────────────────────────────────────────────────────────
-$backupFile = "D:\SystemDB_Backups\model_backup.bak"
-$sqlservrPath = "C:\Program Files\Microsoft SQL Server\MSSQL15.MSSQLSERVER\MSSQL\Binn\sqlservr.exe"
-
-# Step 1: Stop SQL Server
-Stop-Service -Name "MSSQLSERVER" -Force
-Start-Sleep -Seconds 5
-
-# Step 2: Start with trace flags
-$process = Start-Process -FilePath $sqlservrPath -ArgumentList "-T3608","-T3609" -PassThru
-Start-Sleep -Seconds 15
-
-# Wait for ready
-$retries = 0
-while ($retries -lt 20) {
-    try {
-        sqlcmd -S "localhost" -E -Q "SELECT 1" -h -1 2>&1 | Out-Null
-        if ($LASTEXITCODE -eq 0) { break }
-    }
-    catch { }
-    Start-Sleep -Seconds 2
-    $retries++
-}
-
-# Step 3: Verify states
-sqlcmd -S "localhost" -E -Q "SELECT name, state_desc FROM sys.databases"
-
-# Step 4: Restore model
-sqlcmd -S "localhost" -E -Q "RESTORE DATABASE [model] FROM DISK = N'$backupFile' WITH REPLACE, STATS = 10"
-
-# Step 5: Shutdown
-sqlcmd -S "localhost" -E -Q "SHUTDOWN WITH NOWAIT" 2>&1 | Out-Null
-Start-Sleep -Seconds 5
-if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
-
-# Step 6: Start normally
-Start-Service -Name "MSSQLSERVER"
-Start-Sleep -Seconds 15
-
-# Step 7-8: Verify
-sqlcmd -S "localhost" -E -Q "SELECT name, state_desc FROM sys.databases WHERE name IN ('model','tempdb')"
-
-Write-Host "✓ model restored successfully!" -ForegroundColor Green
-────────────────────────────────────────────────────────────────────────
+ต้องการ Automate ทั้ง 8 steps?
+  
+  ✅ ใช้ PowerShell script พร้อมใช้งาน:
+     📁 Restore-Model-TraceFlags.ps1.txt
+  
+  วิธีใช้:
+    1. เปลี่ยนนามสกุลเป็น .ps1
+    2. Run as Administrator
+    3. Script จะทำทุกขั้นตอนอัตโนมัติ (~3 นาที)
+  
+  หมายเหตุ:
+    • ใช้นามสกุล .ps1.txt เพื่อป้องกันการรันโดยไม่ตั้งใจ
+    • ตรวจสอบ paths ในไฟล์ก่อนใช้งาน
+    • มี error handling และ verification ครบถ้วน
 
 
 ═══════════════════════════════════════════════════════════════════════

@@ -65,7 +65,7 @@
 - Restore master ใน Single-User Mode (-m)
 - Restore model ด้วย Trace Flags (-T3608 -T3609) ⭐ Production method
 - Restore msdb (Stop SQL Agent ก่อน)
-- Complete System Recovery (Disaster Recovery)
+- Disaster Recovery Scenarios (4 scenarios ครบถ้วน)
 
 **ไฟล์:**
 - 📄 [README.md](system_databases_backup/README.md) — คู่มือฉบับสมบูรณ์
@@ -73,7 +73,7 @@
 - `Step_02_Restore_master_Database.sql` — Restore master (single-user -m) ⚠️
 - `Step_03_Restore_msdb_Database.sql` — Restore msdb (Stop Agent ก่อน)
 - `Step_04_Restore_model_Database_With_TraceFlags.sql` — Restore model (-T3608 -T3609) ⭐
-- `Step_05_Complete_System_Recovery.sql` — Complete disaster recovery
+- `Restore-Model-TraceFlags.ps1.txt` — PowerShell automation (Optional) 🤖
 
 **Use Cases:**
 - SQL Server ไม่ start ได้ (master เสียหาย) 🔴
@@ -156,8 +156,10 @@ sqlcmd -S "localhost" -E -i "Step_01_Backup_System_Databases.sql"
 |--------|--------|--------|---------|---------|
 | **generic_backup/** | [📄 README.md](generic_backup/README.md) | ~620 | Backup พื้นฐาน, Disaster Recovery, Tail-Log | 6 |
 | **filegroup_backup/** | [📄 README.md](filegroup_backup/README.md) | ~550 | FileGroup Strategy (2 Scenarios) | 5 |
-| **system_databases_backup/** | [📄 README.md](system_databases_backup/README.md) | ~600 | System DB: master, msdb, model | 5 |
+| **system_databases_backup/** | [📄 README.md](system_databases_backup/README.md) | ~600 | System DB: master, msdb, model | 4+1 🤖 |
 | **backup_restore_with_encryption/** | [📄 README.md](backup_restore_with_encryption/README.md) | ~330 | Encrypted Backup, Certificate | 4 |
+
+*หมายเหตุ: 🤖 = PowerShell automation script (.ps1.txt)*
 
 **แต่ละ README มี:**
 - ✅ ขั้นตอนการใช้งานละเอียด
