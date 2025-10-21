@@ -20,39 +20,29 @@ Lab นี้จำลองสถานการณ์จริงของก�
 
 ### สิ่งที่จะได้เรียนรู้:
 
-1. **Backup Types**
-   - Full Backup
-   - Differential Backup
-   - Transaction Log Backup
-   - Tail-Log Backup (Emergency backup)
+ใน Lab นี้ คุณจะได้เรียนรู้และฝึกปฏิบัติเกี่ยวกับ:
 
-2. **Restore Strategies**
-   - Restore without tail-log (มีข้อมูลสูญหาย)
-   - Restore with tail-log (zero data loss)
-   - Restore with NORECOVERY/STANDBY (ยืดหยุ่นสูงสุด)
-
-3. **Disaster Recovery**
-   - การจัดการเมื่อ database crash
-   - การกู้คืน transaction ที่ยังไม่ได้ backup
-   - Point-in-time recovery
+1.  **ประเภทของการสำรองข้อมูล (Backup Types)**: ทำความเข้าใจและใช้งาน Full Backup, Differential Backup, Transaction Log Backup และ Tail-Log Backup (การสำรองข้อมูลฉุกเฉินเพื่อป้องกันข้อมูลสูญหาย)
+2.  **กลยุทธ์การกู้คืน (Restore Strategies)**: ศึกษาความแตกต่างของการกู้คืนแบบมีข้อมูลสูญหาย (Without Tail-Log), การกู้คืนแบบไม่สูญหาย (Zero Data Loss with Tail-Log), และการกู้คืนแบบยืดหยุ่นด้วย NORECOVERY/STANDBY เพื่อการตรวจสอบหรือกู้คืนเพิ่มเติม
+3.  **การกู้คืนจากภัยพิบัติ (Disaster Recovery)**: จัดการสถานการณ์ Database Crash, กู้คืน Transaction ที่ยังไม่ได้สำรอง และดำเนินการ Point-in-Time Recovery เพื่อนำฐานข้อมูลกลับสู่สถานะที่ต้องการก่อนเกิดปัญหา
 
 ## 📂 ไฟล์และลำดับการใช้งาน
 
 ### ขั้นตอนการเตรียมความพร้อม
 
-| ลำดับ | ไฟล์ | วัตถุประสงค์ | ระยะเวลา |
-|-------|------|-------------|---------|
-| 1️⃣ | `Step_01_Prepare_Database.sql` | เตรียม AdventureWorks database และ backup device | ~2 นาที |
-| 2️⃣ | `Step_02_Simulate_Backup_Schedule.sql` | จำลอง backup schedule และ database crash | ~5 นาที |
+| ลำดับ | ไฟล์ | วัตถุประสงค์ | รายละเอียด | ระยะเวลา |
+|-------|------|-------------|-------------|---------|
+| 1️⃣ | `Step_01_Prepare_Database.sql` | เตรียมฐานข้อมูล | สคริปต์สำหรับเตรียมฐานข้อมูล `AdventureWorks` และ Backup Device ที่จำเป็นสำหรับการทดลอง | ~2 นาที |
+| 2️⃣ | `Step_02_Simulate_Backup_Schedule.sql` | จำลองสถานการณ์ | สคริปต์จำลองการทำ Backup ตามตารางเวลาและสถานการณ์ Database Crash | ~5 นาที |
 
 ### ขั้นตอนการกู้คืน (เลือก 1 จาก 4 ตัวเลือก)
 
-| ลำดับ | ไฟล์ | วิธีการกู้คืน | ผลลัพธ์ |
-|-------|------|--------------|---------|
-| 3️⃣A | `Step_03_Backup_TailLog_After_Crash.sql` | Backup tail-log หลัง crash | ไฟล์ tail-log backup |
-| 4️⃣A | `Step_04_Restore_Without_TailLog.sql` | Restore โดยไม่ใช้ tail-log | ❌ มีข้อมูลสูญหาย |
-| 4️⃣B | `Step_05_Restore_With_TailLog.sql` | Restore พร้อม tail-log | ✓ Zero data loss |
-| 4️⃣C | `Step_06_Restore_With_TailLog_And_Undo.sql` | Restore แบบยืดหยุ่น | ✓ Zero data loss + Flexible |
+| ลำดับ | ไฟล์ | วิธีการกู้คืน | รายละเอียด | ผลลัพธ์ |
+|-------|------|--------------|-------------|---------|
+| 3️⃣ | `Step_03_Backup_TailLog_After_Crash.sql` | Backup tail-log ฉุกเฉิน | สคริปต์สำหรับทำ Tail-Log Backup ในกรณีฉุกเฉิน เพื่อกู้คืนข้อมูลล่าสุดที่ยังไม่ได้สำรอง | ไฟล์ tail-log backup |
+| 4️⃣A | `Step_04_Restore_Without_TailLog.sql` | Restore แบบข้อมูลสูญหาย | สคริปต์แสดงการกู้คืนฐานข้อมูลโดยไม่มี Tail-Log Backup ซึ่งจะทำให้ข้อมูลบางส่วนสูญหาย | ❌ มีข้อมูลสูญหาย |
+| 4️⃣B | `Step_05_Restore_With_TailLog.sql` | Restore แบบไม่สูญเสียข้อมูล | สคริปต์แสดงการกู้คืนฐานข้อมูลด้วย Tail-Log Backup เพื่อให้ได้ Zero Data Loss (แนะนำ) | ✓ Zero data loss |
+| 4️⃣C | `Step_06_Restore_With_TailLog_And_Undo.sql` | Restore แบบยืดหยุ่น | สคริปต์แสดงการกู้คืนฐานข้อมูลในโหมดที่ยืดหยุ่น (Flexible Recovery) เพื่อการตรวจสอบหรือกู้คืนเพิ่มเติม | ✓ Zero data loss + Flexible |
 
 ## 📅 Backup Schedule ที่จำลอง
 

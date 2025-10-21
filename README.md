@@ -4,6 +4,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Language: Thai](https://img.shields.io/badge/Language-ภาษาไทย-blue)](README.md)
 
+This repository provides scripts and documentation for learning SQL Server Backup & Restore, from fundamental concepts to advanced strategies. It covers various backup types, disaster recovery scenarios, and security best practices.
+
 รีโพสิทอรี่รวบรวมสคริปต์และเอกสารสำหรับเรียนรู้ SQL Server Backup & Restore ตั้งแต่ระดับพื้นฐานจนถึงขั้นสูง
 
 **หัวข้อ:** Backup Types, Disaster Recovery, Tail-Log Backup, System Databases, FileGroup Strategy, Piecemeal Restore, Encrypted Backup, Point-in-Time Recovery
