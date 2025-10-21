@@ -1,5 +1,7 @@
 # SQL Server Backup และ Restore แบบเข้ารหัส (Encryption)
 
+This guide and accompanying scripts demonstrate how to perform encrypted backups and restores in SQL Server, enhancing data security for sensitive information. It covers the creation and management of Database Master Keys (DMK) and Certificates, as well as the process of transferring encrypted backups between SQL Server instances.
+
 คู่มือและตัวอย่างสคริปต์สำหรับการทำ Backup และ Restore ฐานข้อมูล SQL Server โดยใช้การเข้ารหัส (Encryption) เพื่อความปลอดภัยของข้อมูล
 
 ## 📑 สารบัญ
@@ -36,7 +38,9 @@
    - สคริปต์สำหรับ Restore Certificate บน SQL Server Instance อื่น
    - จำเป็นสำหรับการ Restore ฐานข้อมูลที่เข้ารหัสบนเครื่อง Server ใหม่
 
-## 🎯 ภาพรวมของกระบวนการ
+## 🎯 ภาพรวมของกระบวนการ (Process Overview)
+
+การทำ Backup และ Restore แบบเข้ารหัสใน SQL Server มีขั้นตอนหลักที่สำคัญดังนี้:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐

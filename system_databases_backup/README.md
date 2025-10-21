@@ -1,10 +1,12 @@
 # System Databases Backup & Restore - master, msdb, model
 
+This guide and scripts provide essential knowledge and practical steps for backing up and restoring SQL Server system databases (master, msdb, model). Mastering these procedures is critical for any SQL Server administrator to ensure database availability and recoverability.
+
 คู่มือและสคริปต์สำหรับการ Backup และ Restore ฐานข้อมูลระบบของ SQL Server (System Databases) ซึ่งเป็นส่วนสำคัญที่สุดของ SQL Server
 
-## 🎯 ภาพรวม
+## 🎯 ภาพรวมของ Lab
 
-System Databases คือฐานข้อมูลหลักที่ SQL Server ใช้เก็บข้อมูลระบบ หากเสียหาย SQL Server จะใช้งานไม่ได้หรือสูญเสียข้อมูลสำคัญ
+**System Databases** เป็นหัวใจสำคัญของการทำงานของ SQL Server หากฐานข้อมูลเหล่านี้เสียหาย SQL Server จะไม่สามารถเริ่มต้นทำงานได้อย่างถูกต้อง หรืออาจนำไปสู่การสูญเสียข้อมูลการกำหนดค่าที่สำคัญ Lab นี้จะแนะนำวิธีการสำรองและกู้คืนฐานข้อมูลระบบแต่ละประเภทอย่างละเอียด เพื่อให้มั่นใจว่าคุณสามารถกู้คืน SQL Server กลับมาทำงานได้อย่างรวดเร็วและมีประสิทธิภาพ
 
 ### ฐานข้อมูลระบบที่ต้อง Backup
 
@@ -17,13 +19,13 @@ System Databases คือฐานข้อมูลหลักที่ SQL S
 
 ## 📂 ไฟล์และลำดับการใช้งาน
 
-| ลำดับ | ไฟล์ | วัตถุประสงค์ | ระยะเวลา |
-|-------|------|-------------|---------|
-| 1️⃣ | `Step_01_Backup_System_Databases.sql` | Backup master, msdb, model | ~2 นาที |
-| 2️⃣ | `Step_02_Restore_master_Database.sql` | Restore master (single-user -m) ⚠️ | ~5 นาที |
-| 3️⃣ | `Step_03_Restore_msdb_Database.sql` | Restore msdb (Stop Agent ก่อน) 🟠 | ~2 นาที |
-| 4️⃣ | `Step_04_Restore_model_Database_With_TraceFlags.sql` | Restore model (Trace Flags -T3608 -T3609) ⭐ | ~3 นาที |
-| 🤖 | `Restore-Model-TraceFlags.ps1.txt` | PowerShell automation สำหรับ Step 4 (Optional) | ~3 นาที |
+| ลำดับ | ไฟล์ | วัตถุประสงค์ | รายละเอียด | ระยะเวลา |
+|-------|------|-------------|-------------|---------|
+| 1️⃣ | `Step_01_Backup_System_Databases.sql` | สำรองฐานข้อมูลระบบ | สคริปต์สำหรับสำรองฐานข้อมูล `master`, `msdb`, และ `model` ไปยังตำแหน่งที่กำหนด | ~2 นาที |
+| 2️⃣ | `Step_02_Restore_master_Database.sql` | กู้คืน `master` | สคริปต์สำหรับกู้คืนฐานข้อมูล `master` ซึ่งต้องดำเนินการในโหมด Single-User | ~5 นาที |
+| 3️⃣ | `Step_03_Restore_msdb_Database.sql` | กู้คืน `msdb` | สคริปต์สำหรับกู้คืนฐานข้อมูล `msdb` โดยต้องหยุด SQL Server Agent ก่อน | ~2 นาที |
+| 4️⃣ | `Step_04_Restore_model_Database_With_TraceFlags.sql` | กู้คืน `model` | สคริปต์สำหรับกู้คืนฐานข้อมูล `model` โดยใช้ Trace Flags (-T3608 -T3609) ซึ่งเป็นวิธีแนะนำสำหรับ Production | ~3 นาที |
+| 🤖 | `Restore-Model-TraceFlags.ps1.txt` | อัตโนมัติ `model` Restore | สคริปต์ PowerShell สำหรับการกู้คืน `model` database แบบอัตโนมัติด้วย Trace Flags (ทางเลือก) | ~3 นาที |
 
 ## ⚠️ ความสำคัญของ master Database
 
